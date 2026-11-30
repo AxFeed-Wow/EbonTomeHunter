@@ -197,6 +197,6 @@ virtuelles (`W.List`) pour tout ce qui est long.
   C'est le premier fichier à lire quand l'addon « ne fait rien ».
 - `/eth net` : état du réseau, lignes envoyées / reçues, joueurs entendus (0 reçu après plusieurs
   minutes : canal pas rejoint, voir `/chatlist` : 10 canaux pris ?) ; `/eth help` : commandes.
-- Par EbonAPI : `/eapi status`, `/eapi trace 20 share` (EbonAPI) : son état, ses pairs, et ses
-  derniers échanges.
+- Par EbonAPI (3.x : plus de commande `/eapi`) : sa fenêtre, Rapports → État (lignes « canal » et
+  « partage » : clés, joueurs vus, reçus, refusés) et Trace filtrée sur `share` (derniers échanges).
 - Après une modification : `/reload`, ou redémarrage complet si le `.toc` a de nouveaux fichiers.

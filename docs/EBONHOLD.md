@@ -228,7 +228,7 @@ EbonTomeHunter ne s'y fie pas et garde ses propres timers.
   sans `|`, découpé en 16 lignes au plus).
 - **Versions** : `Version(texte, url)` ; EbonAPI annonce les versions et prévient lui-même le joueur
   d'une version plus récente (`AvailableUpdate()`).
-- Commandes : `/eapi status`, `/eapi trace 20 share`.
+- Diagnostic (3.x, plus de commande `/eapi`) : fenêtre d'EbonAPI, Rapports → État et Trace (filtre `share`).
 
 ## Autres sources de données vues (non utilisées)
 
