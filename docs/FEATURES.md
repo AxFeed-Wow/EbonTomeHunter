@@ -214,12 +214,15 @@ Distances : en « mètres » du jeu (= yards du client anglais).
 
 ## 11. Le réseau entre joueurs
 
-- **Un canal à nous :** depuis la 3.4.0 le partage passe par un canal de discussion caché propre à
-  l'addon (`ebontomehunternet`), rien d'autre à installer. EbonAPI (Siphelis), qui portait le réseau
-  des 3.0 à 3.3, ne marche plus bien depuis la mise à jour v2 du serveur (16/11/2026) : il est gardé
-  de côté (`NetApi.lua`, constante `USE_EBONAPI` en tête de `Net.lua`, `false`) pour y revenir
-  quand il sera corrigé. Il n'est plus requis ni utile aux joueurs. Le canal n'est jamais affiché
-  dans le chat.
+- **Deux chemins :** chez un joueur qui a **EbonAPI** (Siphelis, 3.0 ou plus récent), le partage
+  passe par lui depuis la 3.5.0 : tous les joueurs qui ont EbonAPI gardent les lieux et les
+  transmettent, même sans EbonTomeHunter. Chez les autres, il passe par un canal de discussion caché
+  propre à l'addon (`ebontomehunternet`, depuis la 3.4.0), rien d'autre à installer. **Les deux
+  réseaux ne se voient pas** : sans EbonAPI, l'addon le dit une fois par version, et l'infobulle du
+  bouton Réseau le rappelle. `/eth net` dit par où passe le réseau. Aucun des deux canaux n'est
+  affiché dans le chat. La suite décrit le canal de l'addon ; par EbonAPI, c'est lui qui compare et
+  transporte les mêmes jeux de données (annonce 15 s après un changement, rattrapage toutes les
+  2 minutes), et notre canal n'est pas rejoint.
 - **Quand tu obtiens un tome sur un monstre**, à la main ou par l'Œil du charognard, ou que tu le
   vois dans la fenêtre de butin sans le prendre (sacs pleins, jet gagné par un autre) :
   - l'addon note le tome, la position, le monstre et son id (ou les monstres possibles, §12), la
@@ -273,8 +276,8 @@ Distances : en « mètres » du jeu (= yards du client anglais).
 - **Nouvelle version :** l'annonce d'un joueur dit sa version ; l'addon prévient une fois quand une
   version plus récente d'EbonTomeHunter existe.
 - **Limites :**
-  - le réseau est incompatible avec les versions 3.0 à 3.3 (EbonAPI) et 2.x : elles ne se voient
-    pas (les 3.0 à 3.3 restent entre elles par EbonAPI jusqu'à leur mise à jour) ;
+  - deux réseaux qui ne se voient pas : EbonAPI (les joueurs qui l'ont) et le canal de l'addon (les
+    autres, et la 3.4.0) ; les 2.x restent à part ;
   - les lieux reçus ne sont pas vérifiables (chacun affiche qui l'a trouvé et combien l'ont confirmé) ;
   - WoW limite chaque personnage à **10 canaux de discussion**, et notre canal en prend un. L'addon ne
     le rejoint qu'une fois que le client a rendu ses canaux au joueur (liste stable, 8 s au moins,

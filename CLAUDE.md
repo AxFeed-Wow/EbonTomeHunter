@@ -12,9 +12,9 @@ farmer les tomes d'Echo** de Project Ebonhold (serveur WotLK 3.3.5a « Rogue-Lit
 - tomes déjà appris ;
 - lieux de drop sur la carte du monde et téléportation au checkpoint le plus proche des monstres ;
 - liens Wowhead (WotLK) des monstres ;
-- réseau entre joueurs qui partage les lieux de drop, par un **canal de discussion caché propre à
-  l'addon** (`Link.lua`) ; EbonAPI (addon de Siphelis) est gardé de côté (`NetApi.lua`, `USE_EBONAPI`
-  dans `Net.lua`), plus requis ;
+- réseau entre joueurs qui partage les lieux de drop : par **EbonAPI** (addon de Siphelis, 3.0 ou plus
+  récent, `NetApi.lua`) chez les joueurs qui l'ont, sinon par un **canal de discussion caché propre à
+  l'addon** (`Link.lua`) ; les deux réseaux ne se voient pas ;
 - alertes de loot (y compris l'Œil du charognard, *Scavenger's Eye*, Toolbelt) ;
 - partage de wishlist ;
 - tutoriel en jeu.
@@ -52,9 +52,10 @@ docs/                     documentation détaillée (index ci-dessous)
 
 1. Python 3.10+ puis `pip install lupa mpyq` (`lupa` : Lua 5.1 du validateur ; `mpyq` : lecture
    des archives MPQ du client, seulement pour l'extraction de données).
-2. `python tools/check.py` → doit afficher `ALL CHECKS PASSED`. C'est l'état de référence. Plus
-   besoin d'EbonAPI : les tests réseau font tourner plusieurs joueurs simulés (`Peers`) sur le canal
-   de l'addon, partout (CI comprise).
+2. `python tools/check.py` → doit afficher `ALL CHECKS PASSED`. C'est l'état de référence. Les tests
+   réseau font tourner plusieurs joueurs simulés (`Peers`) : sur le canal de l'addon partout (CI
+   comprise), et en plus par EbonAPI quand il est trouvé (`EBONAPI_DIR`, sinon `../EbonAPI/EbonAPI` à
+   côté du dépôt, sinon le dossier du jeu) : à avoir sous la main avant de toucher au réseau.
 3. Dossier du jeu : par défaut `C:/ebonhold` (sinon variable d'environnement `WOW_DIR`, ou
    `--wow <dossier>` des outils). Demander à l'utilisateur s'il est ailleurs sur cette machine.
 
@@ -67,10 +68,10 @@ docs/                     documentation détaillée (index ci-dessous)
    L'addon doit marcher (en mode dégradé) **sans** ProjectEbonhold : le validateur teste les deux cas.
 3. **Données d'EbonholdHub** (lieux de drop, « All rights reserved ») (l'atlas d'EbonBuilds, lu jusqu'en
    3.3.0, n'existe plus depuis EbonBuilds 3.x) : lues en jeu à l'exécution, **jamais copiées** dans ce dépôt ni modifiées.
-3 bis. **EbonAPI** (gardé de côté depuis 3.4.0) : licence PolyForm Strict → **jamais copié dans ce
+3 bis. **EbonAPI** : licence PolyForm Strict → **jamais copié dans ce
    dépôt, jamais modifié**, même pour un test ou un contournement. Seul son adaptateur (`NetApi.lua`)
-   est à nous. Dépendance facultative (`## OptionalDeps`) et inutile aux joueurs : le réseau marche
-   sans lui. Un défaut d'EbonAPI se contourne de notre côté ou se signale à son auteur.
+   est à nous. Dépendance facultative (`## OptionalDeps`) : le réseau passe par lui quand il est là
+   (3.0 ou plus récent), par le canal de l'addon sinon. Un défaut d'EbonAPI se contourne de notre côté ou se signale à son auteur.
 4. **Ne jamais commiter ni publier** : la source de ProjectEbonhold (`_extracted/`, locale),
    les SavedVariables / `WTF` de l'utilisateur, des noms de personnages ou de compte réels, les
    données d'EbonholdHub et d'EbonBuilds, le code d'EbonAPI. `.gitignore` couvre les dossiers ; relire les diffs quand même.
@@ -78,7 +79,7 @@ docs/                     documentation détaillée (index ci-dessous)
 6. **Un seul global public** : `EbonTomeHunter` (= `ns`), plus `EbonTomeHunterDB`,
    `EbonTomeHunterCharDB` (SavedVariables) et `SLASH_EBONTOMEHUNTER*`. Tout le reste est `local`.
 7. **Pas de bibliothèque embarquée** (Ace3, LibDBIcon…) : `Widgets.lua` fournit le kit d'UI. EbonAPI
-   n'est pas embarqué : c'est un addon à part (`## OptionalDeps`), gardé de côté.
+   n'est pas embarqué : c'est un addon à part (`## OptionalDeps`).
 8. **Actions à conséquences** (acheter, téléporter, envoyer des messages) : une à la fois, avec
    délai, jamais en combat quand c'est protégé, confirmation disponible en option.
 9. **Après chaque modification : `python tools/check.py`**. Il faut 0 erreur ET 0 avertissement, en
@@ -142,6 +143,13 @@ Dépôt : **github.com/AxFeed-Wow/EbonTomeHunter** (compte `gh` : AxFeed-Wow). D
   pas supprimé : `NetApi.lua` + `USE_EBONAPI` (false) en tête de `Net.lua` ; à réactiver quand il
   sera corrigé. Incompatible avec les 3.0 à 3.3. Chaque utilisateur garde tous les lieux et les
   transmet : c'est ce qui rend le réseau permanent (plus de relais par les autres addons d'EbonAPI).
+- **Retour à EbonAPI le 2026-11-30 (3.5.0)**, après sa mise à jour par son auteur (3.0.0 le 26/11,
+  3.1.0 le 29/11) : le réseau passe par EbonAPI **3.0 ou plus récent** chez les joueurs qui l'ont, et
+  reste sur le canal de l'addon chez les autres (`USE_EBONAPI = true` en tête de `Net.lua` ; `false` =
+  canal de l'addon pour tous). Les deux réseaux ne se voient pas ; un joueur sans EbonAPI est prévenu
+  une fois par version (`NetNeedApi`). Un pont entre les deux est écarté pour l'instant : chaque
+  client à cheval republierait les mêmes lignes (tempête d'états côté EbonAPI). Vérifié hors jeu
+  contre EbonAPI 3.0.1 et 3.1.0, et le repli avec un 2.2.5 ; pas encore entre deux vrais clients.
 - Limite des 10 canaux de discussion de WoW (« You can only be in 10 channels at a time. ») : notre
   canal en prend un. Il n'est rejoint qu'une fois les canaux du joueur rendus par le client (liste
   stable, 8 s au moins, 30 s au plus) ; si les 10 sont pris, le joueur est prévenu une fois

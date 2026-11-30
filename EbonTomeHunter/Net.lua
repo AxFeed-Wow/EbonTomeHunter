@@ -3,8 +3,9 @@ local L = ns.L
 
 -- Drop places shared between the players. This file holds the data: the places of every tome,
 -- how two copies of them merge, and their texts. A transport carries the texts between the
--- players: Link.lua, a hidden chat channel of our own, or NetApi.lua, the EbonAPI addon of
--- Siphelis (kept aside while it does not work with the server's v2 update: USE_EBONAPI below).
+-- players: NetApi.lua, the EbonAPI addon of Siphelis, for the players who have it (3.0 or
+-- newer), else Link.lua, a hidden chat channel of our own. The two networks do not meet: a
+-- player is in one of them (USE_EBONAPI below).
 -- Every tome is one dataset, "T<item id>": its places, those of every player put together.
 -- A client merges the lines it receives into what it knows; every copy converges to the union
 -- of the finds, also between players who are never online at the same time (through any
@@ -25,7 +26,7 @@ local L = ns.L
 ns.Net = {}
 local Net = ns.Net
 
-local USE_EBONAPI = false     -- true: the network goes through EbonAPI (NetApi.lua) again
+local USE_EBONAPI = true      -- false: our own channel for everybody, also with EbonAPI installed
 local URL = "https://github.com/AxFeed-Wow/EbonTomeHunter"
 local MAX_PER_TOME = 12
 local MAX_FINDERS = 10
@@ -39,7 +40,7 @@ local STATS_TOP = 60
 local STATS_WAIT = 15
 local STATS_GAP = 30
 
-local transport               -- ns.Link or ns.NetApi; nil when EbonAPI is chosen but missing
+local transport               -- ns.NetApi or ns.Link
 local catalogReady, started = false, false
 local dirty = {}              -- [dataset name] = true: changed, to tell the others
 local publishPending = false
@@ -577,13 +578,18 @@ function Net.Available()
     return transport ~= nil
 end
 
--- "off" (network option off), "noapi" (no transport: EbonAPI chosen but missing or too old),
--- "joining" (not in the channel yet) or "online".
+-- "off" (network option off), "noapi" (no transport), "joining" (not in the channel yet) or
+-- "online".
 function Net.SyncState()
     if not Opt().netEnabled then return "off" end
     if not transport then return "noapi" end
     if not transport.Joined() then return "joining" end
     return "online"
+end
+
+-- "api" (through EbonAPI), "link" (our own channel) or nil.
+function Net.Via()
+    return transport and (transport == ns.NetApi and "api" or "link") or nil
 end
 
 -- Tomes whose places are on the network.
@@ -600,7 +606,7 @@ function Net.StatusText()
     local places, tomes = Net.Count()
     local state = Net.SyncState()
     local text = state == "off" and L.NetOff or (state == "noapi" and L.NetNoApi)
-        or (state == "joining" and L.NetJoining) or L.NetOn
+        or (state == "joining" and L.NetJoining) or (Net.Via() == "api" and L.NetOnApi) or L.NetOn
     return format(L.NetStatus, text, places, tomes)
 end
 
@@ -690,12 +696,12 @@ end
 ------------------------------------------------------------------------
 -- Life cycle
 ------------------------------------------------------------------------
--- Takes the transport: our own channel (Link.lua), or EbonAPI when USE_EBONAPI is set (false
--- without it, or when it is too old for us).
+-- Takes the transport: EbonAPI when the player has it (and it is recent enough: EbonAPI then
+-- tells the player itself), else our own channel.
 function Net.Connect()
     if transport then return true end
-    local candidate = USE_EBONAPI and ns.NetApi or ns.Link
-    if not (candidate and candidate.Connect()) then return false end
+    local candidate = (USE_EBONAPI and ns.NetApi.Connect()) and ns.NetApi or ns.Link
+    if not candidate.Connect() then return false end
     transport = candidate
     transport.Listen("KQ", OnStatsAsked)
     transport.Listen("KA", OnStatsAnswer)
@@ -737,10 +743,14 @@ ns.On("READY", function()
     Start()
 end)
 
--- EbonAPI chosen but missing: the places stay here. Said once per version of EbonTomeHunter.
+-- Without EbonAPI the places are shared on our own channel, with the players who do not have
+-- it either. Said once per version of EbonTomeHunter.
 ns.On("LOGIN", function()
+    ns.Timer.After(40, function()   -- (the client has put the character back in its channels by then)
+        if Net.Via() == "api" then ns.Link.Leave() end
+    end)
     ns.Timer.After(20, function()
-        if transport or not Opt().netEnabled or ns.DB.apiHint == ns.version then return end
+        if not USE_EBONAPI or Net.Via() ~= "link" or not Opt().netEnabled or ns.DB.apiHint == ns.version then return end
         ns.DB.apiHint = ns.version
         ns.Print(L.NetNeedApi)
     end)

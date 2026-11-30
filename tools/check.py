@@ -5,9 +5,12 @@
   1. validator with an English client (static checks, smoke test with and without
      ProjectEbonhold, tests/scenario.lua);
   2. the same with a French client (WOW_LOCALE=frFR);
-  3. locale coverage (tools/check_locale.py).
-The network tests of the scenario run several mocked players on the addon's own channel
-(Link.lua); EbonAPI, kept aside (NetApi.lua), is not needed.
+  3. the same two again with the real EbonAPI (Siphelis) loaded, when it is found: EBONAPI_DIR,
+     else ../EbonAPI/EbonAPI next to this repository, else the game folder (WOW_DIR, default
+     C:/ebonhold). It is read where it is, never copied. Not found (the CI): skipped, said so;
+  4. locale coverage (tools/check_locale.py).
+The network tests of the scenario run several mocked players: on the addon's own channel
+(Link.lua) without EbonAPI, through EbonAPI (NetApi.lua) with it.
 A warning counts as a failure: the project keeps 0 errors and 0 warnings.
 Exit code 0 when everything passes. Requires: pip install lupa
 """
@@ -27,18 +30,31 @@ ADDON = os.path.join(ROOT, "EbonTomeHunter")
 SUMMARY = re.compile(r"^--- (\d+) error\(s\), (\d+) warning\(s\)", re.M)
 
 
-def validate(locale=None):
+def find_ebonapi():
+    """The EbonAPI addon folder (the one holding EbonAPI.toc), or None."""
+    places = [os.environ.get("EBONAPI_DIR"),
+              os.path.join(os.path.dirname(ROOT), "EbonAPI", "EbonAPI"),
+              os.path.join(os.environ.get("WOW_DIR", "C:/ebonhold"), "Interface", "AddOns", "EbonAPI")]
+    for place in places:
+        if place and os.path.isfile(os.path.join(place, "EbonAPI.toc")):
+            return os.path.abspath(place)
+    return None
+
+
+def validate(locale=None, ebonapi=None):
     env = dict(os.environ)
     if locale:
         env["WOW_LOCALE"] = locale
     else:
         env.pop("WOW_LOCALE", None)
     command = [sys.executable, os.path.join(HERE, "validate_addon.py"), ADDON]
+    if ebonapi:
+        command += ["--with", ebonapi]
     run = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace", env=env)
     output = run.stdout + run.stderr
     match = SUMMARY.search(output)
     errors, warnings = (int(match.group(1)), int(match.group(2))) if match else (-1, -1)
-    label = f"validator ({locale or 'enUS'})"
+    label = f"validator ({locale or 'enUS'}{', with EbonAPI' if ebonapi else ''})"
     if errors != 0 or warnings != 0:
         print(f"[FAIL] {label}: {errors} error(s), {warnings} warning(s)")
         for line in output.splitlines():
@@ -54,6 +70,13 @@ def validate(locale=None):
 def main():
     ok = validate()
     ok = validate("frFR") and ok
+    ebonapi = find_ebonapi()
+    if ebonapi:
+        print(f"[info] EbonAPI found: {ebonapi}")
+        ok = validate(None, ebonapi) and ok
+        ok = validate("frFR", ebonapi) and ok
+    else:
+        print("[info] EbonAPI not found (EBONAPI_DIR): the network through EbonAPI is not tested")
     run = subprocess.run([sys.executable, os.path.join(HERE, "check_locale.py")],
                          capture_output=True, text=True, encoding="utf-8", errors="replace")
     print(("[ OK ] " if run.returncode == 0 else "[FAIL] ") + run.stdout.strip().replace("\n", "\n       "))

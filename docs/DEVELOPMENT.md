@@ -12,8 +12,8 @@
 
 | Commande | Rôle |
 |---|---|
-| `python tools/check.py` | **à lancer après chaque modification** : validateur en client anglais puis français, et contrôle de la locale. Il faut ALL CHECKS PASSED (0 erreur, 0 avertissement). Plus besoin d'EbonAPI (ni de `EBONAPI_DIR`) : les joueurs simulés (`Peers`) tournent sur le canal de l'addon, partout |
-| `python tools/validate_addon.py EbonTomeHunter [--with <dossier d'addon>]` | le validateur seul, avec le détail des messages (`WOW_LOCALE=frFR` pour un client français). `--with` charge un autre addon avant le nôtre, là où il est (par exemple EbonAPI, pour essayer `USE_EBONAPI`) ; les autres joueurs du scénario n'en ont plus besoin |
+| `python tools/check.py` | **à lancer après chaque modification** : validateur en client anglais puis français, et contrôle de la locale. Il faut ALL CHECKS PASSED (0 erreur, 0 avertissement). Sans EbonAPI, les joueurs simulés (`Peers`) tournent sur le canal de l'addon (partout, CI comprise) ; quand EbonAPI est trouvé (`EBONAPI_DIR`, sinon `../EbonAPI/EbonAPI` à côté du dépôt, sinon le dossier du jeu), deux passes de plus font tourner le réseau par lui |
+| `python tools/validate_addon.py EbonTomeHunter [--with <dossier d'addon>]` | le validateur seul, avec le détail des messages (`WOW_LOCALE=frFR` pour un client français). `--with` charge un autre addon avant le nôtre, là où il est (par exemple EbonAPI : le réseau du scénario passe alors par lui). Un addon chargé ainsi est traité comme le jeu le traite : ses évènements inconnus du faux client sont acceptés, ses rapports sur son propre environnement deviennent des notes ; une erreur qui nomme un de nos fichiers reste une erreur |
 | `python tools/check_locale.py` | textes : anglais et français au complet, clés utilisées et définies |
 | `python tools/install.py [--wow DIR] [--remove-legacy] [--dry-run]` | copie l'addon dans le jeu (sans `tests/`) après avoir sauvegardé la version installée dans `backups/`, puis vérifie octet par octet |
 | `python tools/package.py` | `dist/EbonTomeHunter-<version>.zip` pour une release (vérifie que les versions du `.toc` et de `Core.lua` concordent) |
@@ -98,7 +98,8 @@ Techniques utilisées :
   `StaticPopupDialogs.X.OnAccept(nil, data)`.
 - **Messages serveur ProjectEbonhold :**
   `Fire("CHAT_MSG_ADDON", "AAM0x9", code .. "\t" .. corps, "WHISPER", "Tester")`.
-- **Réseau (canal de l'addon) :** plus besoin d'EbonAPI. Le scénario fait tourner d'autres joueurs
+- **Réseau :** le scénario suit le transport réellement pris (`apiNet`) : un bloc par EbonAPI, un bloc
+  par le canal de l'addon. Sans EbonAPI, le scénario fait tourner d'autres joueurs
   simulés (`Peers`) sur le canal `ebontomehunternet` (`Link.lua`) ; `check.py` lance le validateur
   en anglais puis en français, sans rien d'autre à installer (la CI aussi). `Advance` fait avancer
   tous les clients ensemble. Le canal n'est rejoint que 8 à 30 s après la connexion et l'annonce
@@ -173,8 +174,9 @@ octets au plus. `Net.lua` fournit les textes (`Net.DatasetText`) et reçoit les 
   protocole `WIRE` de `Link.lua` (`E4`), que les anciens clients ignorent.
 - Message ponctuel : `ns.Net` passe par `transport.Say(op, corps)` / `transport.Listen(op, fn)` (op
   alphanumérique ; `Link` découpe un long corps en messages `X`).
-- Revenir à EbonAPI : mettre `USE_EBONAPI = true` en tête de `Net.lua` ; `NetApi.lua` fait le reste
-  (à tester avec `--with <dossier d'EbonAPI>`, jamais copié dans le dépôt).
+- Choix du transport : `Net.Connect()` prend `NetApi` quand le joueur a EbonAPI 3.0 ou plus récent,
+  sinon `Link` ; `USE_EBONAPI = false` en tête de `Net.lua` remet tout le monde sur le canal de
+  l'addon. À tester avec `--with <dossier d'EbonAPI>` (jamais copié dans le dépôt).
 
 **Les frames** : créées une seule fois (à la première ouverture), jamais recréées ; listes
 virtuelles (`W.List`) pour tout ce qui est long.
@@ -195,6 +197,6 @@ virtuelles (`W.List`) pour tout ce qui est long.
   C'est le premier fichier à lire quand l'addon « ne fait rien ».
 - `/eth net` : état du réseau, lignes envoyées / reçues, joueurs entendus (0 reçu après plusieurs
   minutes : canal pas rejoint, voir `/chatlist` : 10 canaux pris ?) ; `/eth help` : commandes.
-- Avec `USE_EBONAPI` : `/eapi status`, `/eapi trace 20 share` (EbonAPI) : son état, ses pairs, et ses
+- Par EbonAPI : `/eapi status`, `/eapi trace 20 share` (EbonAPI) : son état, ses pairs, et ses
   derniers échanges.
 - Après une modification : `/reload`, ou redémarrage complet si le `.toc` a de nouveaux fichiers.

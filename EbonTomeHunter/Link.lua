@@ -549,6 +549,14 @@ function Link.Stop()
     if type(LeaveChannelByName) == "function" then LeaveChannelByName(CHANNEL) end
 end
 
+-- The player's network goes through EbonAPI: the channel a former session joined is left (the
+-- client puts a character back in its channels at every login, and it counts in the 10).
+function Link.Leave()
+    if not wanted and (GetChannelName(CHANNEL) or 0) > 0 and type(LeaveChannelByName) == "function" then
+        LeaveChannelByName(CHANNEL)
+    end
+end
+
 -- A dataset of ours changed: its new lines leave now (a text still unread at the start is no news).
 function Link.Changed(name)
     if not wanted then return end

@@ -803,8 +803,189 @@ if type(ProjectEbonhold) == "table" and type(ProjectEbonhold.PerkDatabase) == "t
     Advance(2)
 end
 
--- --- Network on our own hidden channel (Link.lua), with other players -------------------------
-do
+-- --- Network through EbonAPI (Siphelis: a separate addon, read where it is), for who has it ----
+-- (an EbonAPI older than 3.0 refuses us: the network is then our own channel, as without it)
+local apiNet = ns.Net.Via() == "api"
+if apiNet then
+    local api = EbonAPI:NewAddon("EbonTomeHunter", 3, 0)
+    local ownTomes = {}   -- (the tests below start again from these)
+    for itemId in pairs(ns.DB.sightings) do ownTomes[itemId] = true end
+    -- EbonAPI holds an announcement while it is still fetching (60 s), then compares again every
+    -- 2 minutes: an exchange can take a few minutes. Waits up to `seconds` for cond().
+    local function Until(seconds, cond)
+        for _ = 1, seconds / 5 do
+            if cond() then return true end
+            Advance(5)
+        end
+        return cond() and true or false
+    end
+    local function Places(name, itemId)   -- places another player holds for a tome
+        return tonumber(Peers.Run(name, "local s = EbonTomeHunterDB.sightings[" .. itemId .. "] return s and #s or 0"))
+    end
+    local function Share(name, dataset, text)   -- another player's EbonAPI publishes a dataset of ours
+        return Peers.Run(name, "return EbonAPI:NewAddon('EbonTomeHunter', 3, 0):Share('" .. dataset .. "', "
+            .. "(time() + 5) * 1000, " .. string.format("%q", text) .. ")")
+    end
+    -- EbonAPI lets the client restore the player's channels first: its /join waits up to 30 s
+    Until(60, function() return ns.Net.SyncState() == "online" end)
+    Check(ns.Net.Via() == "api" and ns.Net.SyncState() == "online", "EbonAPI installed: the network goes through it, in its channel")
+    Check((GetChannelName("ebontomehunternet")) == 0 and not ChatContains(ns.L.NetNeedApi),
+        "our own channel is not joined, and nothing asks to install EbonAPI")
+    JoinChannelByName("ebontomehunternet")   -- (a former session without EbonAPI: the client puts the character back in it)
+    ns.Link.Leave()
+    Check((GetChannelName("ebontomehunternet")) == 0, "the channel a former session joined is left")
+    Check(api:GetShared("T300569") and api:GetShared("T300569"):find("^300569%^CrystalsongForest%^490%^540%^28434%^Sinewy Wolf%^"),
+        "our find is the dataset of its tome (T300569)")
+    Slash("/eth net")
+    Check(ChatContains(ns.L.NetOnApi), "/eth net says the network goes through EbonAPI")
+
+    -- another EbonTomeHunter user comes online: our places reach him, his reach us
+    Check(Peers.Start("Bob"), "Bob logs in")
+    Check(Until(120, function() return Places("Bob", 300569) == 1 end), "Bob got our drop place through EbonAPI")
+    local hazardId = ns.Catalog.byName["arcane hazard"].itemId
+    ns.Wishlist.SetQty(hazardId, 1)
+    Peers.Run("Bob", "EbonTomeHunter.Net.Report({ itemId = " .. hazardId .. ", mapFile = 'Tanaris', x = 0.512, y = 0.498, "
+        .. "npcId = 5420, mob = 'Wastewander Bandit', zone = 'Tanaris:Wavestrider Beach', at = time(), by = 'Bob' })")
+    local hazard = ns.Catalog.Get(hazardId)
+    Check(Until(120, function() return ns.DB.sightings[hazardId] ~= nil end) and #ns.DB.sightings[hazardId] == 1
+        and hazard.location and hazard.location.source == "net" and hazard.location.mapFile == "Tanaris",
+        "Bob's find reached us: the catalogue places Arcane Hazard where he looted it")
+    Check(ChatContains("Bob") and ChatContains("Wastewander Bandit"), "a wishlist tome found by another player: told in chat")
+    ns.WorldMap.Locate(hazardId)
+    Check(WorldMapFrame:IsShown() and shownMap == "Tanaris", "Locate now opens Tanaris")
+    WorldMapFrame:Hide()
+
+    -- permanent: Alice and Bob are never online together; Bob's find reaches her through Carol,
+    -- who does not run EbonTomeHunter but another addon of EbonAPI: EbonAPI keeps and passes on
+    -- the datasets of every addon
+    Peers.Online("Tester", false)   -- we stay out of it
+    Check(Peers.Start("Alice") and Peers.Start("Carol", "api"), "Alice logs in, Carol too (EbonAPI, no EbonTomeHunter)")
+    Peers.Run("Carol", "EbonAPI:NewAddon('OtherAddon', 3, 0)")   -- (EbonAPI joins its channel for its addons)
+    Check(Until(180, function() return Places("Alice", 300569) == 1 end), "Alice got our place from Bob")
+    Check(Peers.Stop("Alice"), "Alice logs off")
+    Peers.Run("Bob", "EbonTomeHunter.Net.Report({ itemId = 300446, mapFile = 'Durotar', x = 0.4, y = 0.5, npcId = 3099, "
+        .. "mob = 'Dire Mottled Boar', zone = 'Durotar', at = time(), by = 'Bob' })")
+    Check(Until(180, function()
+        return Peers.Run("Carol", "return (EbonAPI:NewAddon('OtherAddon', 3, 0):GetShared('T300446', 'EbonTomeHunter'))")
+            == Peers.Run("Bob", "return EbonTomeHunter.Net.PlacesText(300446)")
+    end), "Carol's EbonAPI holds Bob's find")
+    Check(Peers.Stop("Bob"), "Bob logs off")
+    Check(Peers.Start("Alice"), "Alice logs in again, Bob is gone")
+    Check(Places("Alice", 300569) == 1 and Places("Alice", 300446) == 0, "Alice kept her places (saved data), no boar yet")
+    Check(Until(180, function() return Places("Alice", 300446) == 1 end)
+        and Peers.Run("Alice", "return EbonTomeHunterDB.sightings[300446][1].by") == "Bob",
+        "Bob's find reached Alice through Carol: they were never online together")
+    Peers.Online("Tester", true)
+    Advance(31)
+    Check(api:SyncShares(), "we log in again: EbonAPI announces what it holds")
+    Check(Until(180, function() return ns.DB.sightings[300446] ~= nil end), "back on the network, we have the boar too")
+    local boar = ns.DB.sightings[300446] and ns.DB.sightings[300446][1]
+    Check(boar and boar.mob == "Dire Mottled Boar" and boar.by == "Bob", "with its mob and its finder")
+    Check(Peers.Start("Bob"), "Bob logs in again")
+    Check(Places("Bob", 300446) == 1 and Places("Bob", 300569) == 1, "Bob kept his places between two sessions (saved data)")
+    Advance(40)
+
+    -- Scavenger drops of two players at one spot: merged on every client
+    Peers.Run("Bob", "EbonTomeHunter.Net.Report({ itemId = 300447, mapFile = 'Barrens', x = 0.3, y = 0.3, zone = 'The Barrens', "
+        .. "at = time(), by = 'Bob', cands = { { npcId = 3113, name = 'Razormane Dustrunner' }, "
+        .. "{ npcId = 3111, name = 'Razormane Quilboar' } } })")
+    Advance(40)
+    ns.Net.Report({ itemId = 300447, mapFile = "Barrens", x = 0.31, y = 0.3, zone = "The Barrens", at = time(), by = "Tester",
+        cands = { { npcId = 3111, name = "Razormane Quilboar" }, { npcId = 3108, name = "Vile Familiar" } } })
+    Check(Until(180, function()
+        local quilboar = ns.DB.sightings[300447] and ns.DB.sightings[300447][1]
+        return quilboar and quilboar.mob == "Razormane Quilboar"
+    end), "our Scavenger drop and Bob's: the only mob killed both times")
+    Check(Until(180, function()
+        return Peers.Run("Bob", "local s = EbonTomeHunterDB.sightings[300447] return s and s[1] and s[1].mob") == "Razormane Quilboar"
+    end), "Bob deduced the same mob")
+
+    -- two players publish different places of one tome in the same second (a group farming
+    -- together): their states still differ, the one who takes the other's publishes the union
+    Peers.Run("Bob", "EbonTomeHunter.Net.Report({ itemId = 300449, mapFile = 'Mulgore', x = 0.2, y = 0.2, npcId = 2956, "
+        .. "mob = 'Adult Plainstrider', zone = 'Mulgore', at = time(), by = 'Bob' })")
+    ns.Net.Report({ itemId = 300449, mapFile = "Mulgore", x = 0.7, y = 0.7, npcId = 2957, mob = "Elder Plainstrider",
+        zone = "Mulgore", at = time(), by = "Tester" })
+    Check(Until(240, function() return ns.DB.sightings[300449] and #ns.DB.sightings[300449] == 2 and Places("Bob", 300449) == 2 end),
+        "published in the same second: both places on both clients")
+    Check(Until(240, function()
+        return api:GetShared("T300449") == Peers.Run("Bob", "return (EbonAPI:NewAddon('EbonTomeHunter', 3, 0):GetShared('T300449'))")
+    end) and ns.Net.PlacesText(300449) == Peers.Run("Bob", "return EbonTomeHunter.Net.PlacesText(300449)"),
+        "and the same dataset text")
+
+    -- evidence of stale sources travels the same way (dataset E<itemId>)
+    Share("Bob", "E300569", "#4698^Lea^0^0^0^0^0^" .. time() .. "^" .. time() .. ";#4698^Max^0^0^0^0^0^" .. time()
+        .. "^" .. time() .. ";#4698^Ned^0^0^0^0^0^" .. time() .. "^" .. time())
+    Check(Until(240, function() return select(3, ns.Evidence.Verdict(300569, "Scarlet Paladins", 4698)) == 3 end),
+        "3 players' reports reached us: the source is stale for everybody")
+
+    -- a forged dataset (dated in the future) is not taken
+    Peers.Run("Bob", "EbonTomeHunter.Net.Report({ itemId = 300448, mapFile = 'Mulgore', x = 0.5, y = 0.5, "
+        .. "mob = 'Plainstrider', zone = 'Mulgore', at = time(), by = 'Bob' })")
+    Peers.Run("Bob", "EbonAPI:NewAddon('EbonTomeHunter', 3, 0):Share('T300448', (time() + 3 * 86400) * 1000, "
+        .. "EbonTomeHunter.Net.PlacesText(300448))")
+    Advance(60)
+    Check(not ns.DB.sightings[300448], "a dataset dated 3 days ahead is refused")
+
+    -- kill statistics (asked by the developer helper): answered by the EbonTomeHunter users only
+    ns.DB.killStats = { [29120] = { n = 7, name = "Test Mob" } }
+    for i = 1, 30 do ns.DB.killStats[600600 + i] = { n = 12345 + i, name = "Custom " .. i } end
+    local stats
+    ns.On("NET_STATS", function(results) stats = results end)
+    Check(ns.Net.RequestStats(), "statistics asked to the players online")
+    Advance(20)
+    Check(stats and stats.Bob and not stats.Carol, "Bob answered, Carol (no EbonTomeHunter) did not")
+    Peers.Run("Bob", "EbonTomeHunter.On('NET_STATS', function(r) BobStats = r end) EbonTomeHunter.Net.RequestStats()")
+    Advance(25)
+    Check(Peers.Run("Bob", "local s = BobStats and BobStats.Tester local n = 0 for _ in pairs(s and s.kills or {}) do "
+        .. "n = n + 1 end return n") == 31 and Peers.Run("Bob", "return BobStats.Tester.kills[29120]") == 7,
+        "our 31 creatures reached Bob (a long answer: several lines, put together again by EbonAPI)")
+    ns.DB.killStats = {}
+
+    -- the network button of the main window
+    if not EbonTomeHunterFrame:IsShown() then UI.Toggle() end
+    local button = UI.syncButton
+    UI.RefreshSync()
+    Check(button:GetText() == ns.L.SyncOnline, "EbonAPI in its channel: 'Network'")
+    local _, tip = UI.SyncTip()
+    Check(tip:find(format(ns.L.SyncTipApi, ns.Net.DatasetCount()), 1, true) and ns.Net.DatasetCount() >= 4
+        and not tip:find(ns.L.SyncTipNoApi, 1, true), "the tooltip counts the tomes shared, through EbonAPI")
+    Advance(31)
+    button:GetScript("OnClick")(button)
+    Check(ChatContains(ns.L.NetSyncAsked), "the button announces our datasets now")
+    Slash("/eth net sync")
+    Check(ChatContains(ns.L.NetSyncWait), "again right away: EbonAPI waits 30 s")
+    ns.SetOption("netEnabled", false)
+    Check(button:GetText() == ns.L.SyncOff, "network off: 'Network off'")
+    ns.SetOption("netEnabled", true)
+    EbonTomeHunterFrame:Hide()
+    -- a player runs a newer EbonTomeHunter: told once in the chat, the button says so
+    -- (EbonAPI says the versions when a session starts: Bob's says it again now, as it would)
+    Peers.Run("Bob", "EbonAPI:NewAddon('EbonTomeHunter', 3, 0):Version('9.0.0', 'https://example.invalid') "
+        .. "EbonAPI.Channel.say('EbonAPI', 'V', 'EbonTomeHunter=9.0.0')")
+    Check(Until(300, function() return ns.Net.NewerVersion() == "9.0.0" end), "a newer version seen on the network")
+    Advance(1)
+    Check(ns.DB.updateTold == "9.0.0" and ChatContains("9.0.0"), "the player is told in the chat")
+    UI.RefreshSync()
+    Check(button:GetText() == ns.L.SyncUpdate, "the network button says 'Update!'")
+    Check(EbonTomeHunterMinimapButton and EbonTomeHunterMinimapButton.badge:IsShown(), "a red dot on the minimap icon")
+    Peers.Stop("Alice")
+    Peers.Stop("Bob")
+    Peers.Stop("Carol")
+    -- the tests below start again from our own finds: the other players' places leave, and the
+    -- datasets of these tests (EbonAPI keeps every dataset it received)
+    for itemId in pairs(ns.DB.sightings) do
+        if not ownTomes[itemId] then ns.DB.sightings[itemId] = nil end
+    end
+    for _, name in ipairs(api:SharedNames()) do
+        if name ~= "T300569" then api:Unshare(name) end
+    end
+    ns.Fire("SIGHTINGS_CHANGED")
+    Advance(2)
+end
+
+-- --- Network on our own hidden channel (Link.lua), with other players: without EbonAPI ---------
+if not apiNet then
     local Link = ns.Link
     local ownTomes = {}   -- (the tests below start again from these)
     for itemId in pairs(ns.DB.sightings) do ownTomes[itemId] = true end
@@ -829,8 +1010,9 @@ do
     end
     local function State(name) return Peers.Run(name, "return EbonTomeHunter.Net.SyncState()") end
 
-    Check(ns.Net.Available() and Until(60, function() return ns.Net.SyncState() == "online" end),
-        "in our hidden channel, once the client gave the player's channels back")
+    Check(ns.Net.Available() and Until(60, function() return ns.Net.SyncState() == "online" end) and ns.Net.Via() == "link",
+        "without EbonAPI: in our hidden channel, once the client gave the player's channels back")
+    Check(ChatContains(ns.L.NetNeedApi), "the player is told once that EbonAPI shares with everybody")
     Check(Link.Count() >= 1 and ns.Net.DatasetText("T300569"):find("^300569%^CrystalsongForest%^490%^540%^28434%^Sinewy Wolf%^"),
         "our find is the dataset of its tome (T300569)")
 
@@ -992,7 +1174,8 @@ do
     Check(button:GetText() == ns.L.SyncOnline, "in the channel: 'Network'")
     local _, tip = UI.SyncTip()
     Check(tip:find(format(ns.L.SyncTipDatasets, ns.Net.DatasetCount(), ns.Net.PeerCount()), 1, true)
-        and ns.Net.DatasetCount() >= 4 and ns.Net.PeerCount() >= 2, "the tooltip counts the tomes shared and the players heard")
+        and ns.Net.DatasetCount() >= 4 and ns.Net.PeerCount() >= 2 and tip:find(ns.L.SyncTipNoApi, 1, true),
+        "the tooltip counts the tomes shared and the players heard, and tells about EbonAPI")
     Advance(31)
     button:GetScript("OnClick")(button)
     Check(ChatContains(ns.L.NetSyncAsked), "the button compares our data now")
@@ -1064,6 +1247,10 @@ do
     Check(EV.SharedText(300569) == text and ns.DB.corpses[wolfKey].n == 101, "101 corpses: still told as 100")
     Advance(4)
     Check(ns.Net.DatasetText("E300569") == text, "told to the others as the dataset E300569")
+    if apiNet then
+        Advance(4)
+        Check(EbonAPI:NewAddon("EbonTomeHunter", 3, 0):GetShared("E300569") == text, "published as the EbonAPI dataset E300569")
+    end
 end
 Check(not EV.Verdict(300569, "Sinewy Wolf", 28434), "100 corpses: still a good source")
 do
@@ -1229,6 +1416,9 @@ Check(netLocs and #netLocs >= 2 and not netLocs[1].old and netLocs[#netLocs].old
 Advance(4)
 ns.DB.sightings = keptForEvidence
 ns.DB.corpses, ns.DB.evidence, ns.DB.reports = {}, {}, {}
+if apiNet then   -- EbonAPI keeps what these tests published: it leaves with them
+    for _, name in ipairs({ "T300569", "E300569", "E300570" }) do EbonAPI:NewAddon("EbonTomeHunter", 3, 0):Unshare(name) end
+end
 ns.Fire("SIGHTINGS_CHANGED")
 Advance(2)
 
@@ -1380,14 +1570,21 @@ Check(ChatContains("Groupie"), "a group member looted a wishlist tome: told in c
 shownMap = "CrystalsongForest"   -- the zone map of the zone texts (Locate had left Tanaris)
 ns.SetOption("netEnabled", false)
 local sentOff = ns.Link.Stats().sent
+local heldOff = apiNet and EbonAPI:NewAddon("EbonTomeHunter", 3, 0):GetShared("T300569")
 unitState.target = { name = "Sinewy Wolf", guid = "0xF130006F12000042", dead = true }
 GetPlayerMapPosition = function(unit) return 0.20, 0.30 end
 Fire("LOOT_OPENED")
 Fire("CHAT_MSG_LOOT", format(LOOT_ITEM_SELF, Link(300569, "Tome of Echo: Beast Bane")))
 Advance(4)
-Check(#ns.DB.sightings[300569] == 2 and ns.Link.Stats().sent == sentOff and ns.Net.SyncState() == "off",
+Check(#ns.DB.sightings[300569] == 2 and ns.Link.Stats().sent == sentOff and ns.Net.SyncState() == "off"
+    and (not apiNet or EbonAPI:NewAddon("EbonTomeHunter", 3, 0):GetShared("T300569") == heldOff),
     "network off: kept locally, nothing sent")
 ns.SetOption("netEnabled", true)
+if apiNet then
+    Advance(4)
+    local _, count = EbonAPI:NewAddon("EbonTomeHunter", 3, 0):GetShared("T300569"):gsub("300569%^", "")
+    Check(count == 2, "network on again: the find made meanwhile is published through EbonAPI")
+end
 do   -- (the find made meanwhile is in the data the next announcement compares)
     local _, count = ns.Net.DatasetText("T300569"):gsub("300569%^", "")
     Check(count == 2, "network on again: the find made meanwhile is in the tome's dataset")

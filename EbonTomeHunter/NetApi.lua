@@ -2,9 +2,9 @@ local addonName, ns = ...
 local L = ns.L
 
 -- The network through EbonAPI (by Siphelis, github.com/Siphelis/EbonAPI): a separate addon each
--- player installs, never shipped nor changed here (its licence forbids both). KEPT ASIDE since
--- 3.4.0, while it does not work with the server's v2 update: Net.lua uses Link.lua unless its
--- USE_EBONAPI is set, and then calls the functions below (the same as Link.lua's).
+-- player installs, never shipped nor changed here (its licence forbids both). Net.lua uses it
+-- when the player has it (EbonAPI 3.0 or newer, the versions made for the server's v2 update),
+-- else Link.lua; it calls the functions below (the same as Link.lua's).
 -- Every dataset of Net.lua is one EbonAPI dataset: EbonAPI spreads them from player to player
 -- and keeps them in its saved data, also for players who do not run EbonTomeHunter. A client
 -- takes a newer dataset (higher state), merges it and, when it knows more, publishes the union.
@@ -15,7 +15,7 @@ ns.NetApi = {}
 local A = ns.NetApi
 
 local API_NAME = "EbonTomeHunter"
-local API_MAJOR, API_MINOR = 1, 0
+local API_MAJOR, API_MINOR = 3, 0   -- (an older EbonAPI tells the player to update it, and we use Link.lua)
 local URL = "https://github.com/AxFeed-Wow/EbonTomeHunter"
 local FUTURE = 86400
 local STATE_SCALE = 1000

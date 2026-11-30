@@ -200,12 +200,13 @@ EbonTomeHunter ne s'y fie pas et garde ses propres timers.
 - Beaucoup de sources sont des raids et donjons (Ulduar, Naxxramas…) : pas de carte de zone.
 - Sans licence indiquée : **lecture en jeu seulement** (`Atlas.lua`), jamais copié ni modifié.
 
-## EbonAPI (réseau de 3.0.0 à 3.3.x ; GARDÉ DE CÔTÉ depuis 3.4.0)
+## EbonAPI (réseau de 3.0.0 à 3.3.x, mis de côté en 3.4.0, repris en 3.5.0)
 
-- Depuis 3.4.0 le réseau passe par le canal de l'addon (`Link.lua`) : EbonAPI ne marche plus bien
-  depuis la mise à jour v2 du serveur (16/11/2026). Son adaptateur reste dans `NetApi.lua`, activé
-  par `USE_EBONAPI = true` en tête de `Net.lua` (`false` aujourd'hui) ; à tester quand EbonAPI sera
-  corrigé. Les joueurs n'ont pas à l'installer (il reste dans `## OptionalDeps`).
+- Depuis 3.5.0 le réseau passe par EbonAPI chez les joueurs qui l'ont en 3.0 ou plus récent (les
+  versions faites pour la mise à jour v2 du serveur du 16/11/2026 : 3.0.0 le 26/11, 3.1.0 le 29/11),
+  sinon par le canal de l'addon (`Link.lua`, 3.4.0). Son adaptateur est `NetApi.lua` ;
+  `USE_EBONAPI = false` en tête de `Net.lua` remet tout le monde sur le canal de l'addon. Il reste
+  dans `## OptionalDeps`. Les fonctions qu'on utilise n'ont pas changé entre 2.2.5 et 3.1.0.
 - Addon de Siphelis ([github.com/Siphelis/EbonAPI](https://github.com/Siphelis/EbonAPI), aussi dans
   Ebonhold Addon Manager), utilisé par les addons de Siphelis (AutoCallboard, SkillTreeAutoLoad, son
   EbonBuilds). Licence **PolyForm Strict** :
@@ -248,9 +249,9 @@ et de Kalimdor (`shownOn` dans `MapData.lua`). Il ne faut pas les comparer aux p
 |---|---|
 | Auctionator | les onglets de l'HV cohabitent : EbonTomeHunter s'ajoute après ses onglets |
 | EbonholdHub / EbonCompletionist | source des lieux de drop (optionnelle) |
-| EbonAPI | gardé de côté depuis 3.4.0 (`NetApi.lua`, `USE_EBONAPI`) : le réseau n'en a plus besoin |
+| EbonAPI | porte le réseau quand il est installé (3.0+, `NetApi.lua`) ; sinon canal de l'addon |
 | EbonBuilds (vook) | son atlas des tomes n'est plus lu (retiré en 3.3.1) |
-| AutoCallboard, SkillTreeAutoLoad | utilisent EbonAPI : ils ne relaient plus nos données depuis 3.4.0 |
+| Les addons d'EbonAPI (AutoCallboard, SkillTreeAutoLoad, son EbonBuilds…) | leurs joueurs gardent et relaient nos jeux de données, même sans EbonTomeHunter |
 | EbonClearance | gère aussi l'Œil du charognard et le butin (aucun conflit connu) |
 | GreedyScavengerUI | menus du Scavenger |
 | PallyPilot / CallboardHunter | autre façon de se téléporter vers une zone (CallboardHunter) |

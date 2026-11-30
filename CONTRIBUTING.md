@@ -30,9 +30,9 @@ the feature solves, how you picture it, and why it is useful.
    scenario (`EbonTomeHunter/tests/scenario.lua`) in a fake WoW client, with and without
    ProjectEbonhold, with an English and a French client, then checks the locale. 0 error and
    0 warning are required. The network tests run several simulated players on the addon's own
-   channel: nothing else to install. [EbonAPI](https://github.com/Siphelis/EbonAPI), kept aside
-   since 3.4.0 (`NetApi.lua`), is never copied into this repository nor modified (its licence
-   forbids it).
+   channel: nothing else to install. When [EbonAPI](https://github.com/Siphelis/EbonAPI) is found
+   (`EBONAPI_DIR`, next to the repository, or in the game folder), two more passes run the network
+   through it; it is never copied into this repository nor modified (its licence forbids it).
 3. To try a change in game: `python tools/install.py` (add `--wow <game folder>` when the game is not
    in `C:/ebonhold`). A new file in the `.toc` needs a full restart of the game; otherwise `/reload`
    is enough.
@@ -117,9 +117,9 @@ problème la fonctionnalité résout, comment tu l'imagines, et pourquoi elle es
    test (`EbonTomeHunter/tests/scenario.lua`) dans un faux client WoW, avec et sans ProjectEbonhold,
    avec un client anglais et un client français, puis vérifie la locale. Il faut 0 erreur et
    0 avertissement. Les tests réseau font tourner plusieurs joueurs simulés sur le canal propre de
-   l'addon : rien d'autre à installer. [EbonAPI](https://github.com/Siphelis/EbonAPI), gardé de côté
-   depuis la 3.4.0 (`NetApi.lua`), n'est jamais copié dans ce dépôt ni modifié (sa licence
-   l'interdit).
+   l'addon : rien d'autre à installer. Quand [EbonAPI](https://github.com/Siphelis/EbonAPI) est trouvé
+   (`EBONAPI_DIR`, à côté du dépôt, ou dans le dossier du jeu), deux passes de plus font tourner le
+   réseau par lui ; il n'est jamais copié dans ce dépôt ni modifié (sa licence l'interdit).
 3. Pour essayer en jeu : `python tools/install.py` (ajouter `--wow <dossier du jeu>` si le jeu n'est
    pas dans `C:/ebonhold`). Un nouveau fichier dans le `.toc` demande de relancer complètement le jeu ;
    sinon un `/reload` suffit.

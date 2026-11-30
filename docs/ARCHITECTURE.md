@@ -30,7 +30,7 @@ plus tard (clics, évènements) peuvent viser n'importe quel module.
 | 16 | `Sources.lua` | fenêtre Sources (monstres, TP, Wowhead) `ns.Sources` | | CATALOG_CHANGED |
 | 17 | `History.lua` | historique des drops `ns.History` | | SIGHTINGS_CHANGED |
 | 18 | `Link.lua` | réseau maison : canal de discussion caché `ebontomehunternet`, empreintes et lignes qui manquent `ns.Link` | CHAT_MSG_CHANNEL (+ filtres d'affichage) | LOGIN |
-| 19 | `NetApi.lua` | adaptateur EbonAPI, gardé de côté (mêmes fonctions que `Link.lua`) `ns.NetApi` | (EbonAPI : READY, SHARE_RECEIVED, CHANNEL_JOINED / LOST ; opérations KQ / KA) | |
+| 19 | `NetApi.lua` | adaptateur EbonAPI, pris quand le joueur a EbonAPI 3.0+ (mêmes fonctions que `Link.lua`) `ns.NetApi` | (EbonAPI : READY, SHARE_RECEIVED, CHANNEL_JOINED / LOST ; opérations KQ / KA) | |
 | 20 | `Net.lua` | données du réseau entre joueurs (lieux, fusion, textes) `ns.Net`, choisit le transport | | READY, LOGIN, SETTINGS_CHANGED → SIGHTINGS_CHANGED, NET_SYNC_STATE, NET_STATS |
 | 21 | `Comm.lua` | envoi direct de wishlist (chuchotement d'addon) `ns.Comm` | CHAT_MSG_ADDON (préfixe ETH) | |
 | 22 | `Hints.lua` | quel monstre a lâché un tome de l'Œil du charognard `ns.Hints` | UPDATE_MOUSEOVER_UNIT, PLAYER_TARGET_CHANGED, NAME_PLATE_UNIT_ADDED | |
@@ -42,8 +42,8 @@ plus tard (clics, évènements) peuvent viser n'importe quel module.
 | 28 | `Options.lua` | panneaux Interface > AddOns (principal + « Réseau et alertes ») | | → SETTINGS_CHANGED |
 | 29 | `Tutorial.lua` | tour guidé `ns.Tutorial` | | READY |
 
-`## OptionalDeps` : EbonAPI, ProjectEbonhold, EbonholdHub, EbonCompletionist, EbonBuilds, Auctionator
-(chargés avant nous quand ils sont là). EbonAPI n'est plus utilisé par défaut (3.4.0) ; il n'est
+`## OptionalDeps` : EbonAPI, ProjectEbonhold, EbonholdHub, EbonCompletionist, Auctionator
+(chargés avant nous quand ils sont là). EbonAPI porte le réseau quand il est installé (3.5.0) ; il n'est
 **jamais** copié dans le dépôt ni modifié : sa licence (PolyForm Strict) l'interdit. Seul son
 adaptateur (`NetApi.lua`) est à nous.
 
@@ -107,7 +107,7 @@ adaptateur (`NetApi.lua`) est à nous.
 | `corpses`, `evidence`, `reports` | sources périmées (Evidence.lua) : nos compteurs, ceux des autres, les signalements |
 | `killStats[npcId]` | `{ n, name, last }` : créatures tuées par le joueur ou le groupe (600 max) |
 | `discovered[itemId]` | `true` : tome plus récent que l'addon découvert en jeu (Catalog.lua), dit une fois au joueur |
-| `apiHint` | version pour laquelle « installez EbonAPI » a déjà été dit (seulement si `USE_EBONAPI` est vrai et EbonAPI absent) |
+| `apiHint` | version pour laquelle « installez EbonAPI » a déjà été dit (réseau sur le canal de l'addon, faute d'EbonAPI) |
 | `updateTold` | version plus récente déjà annoncée dans le chat |
 | `evidenceName`, `ownNames` | nom unique sous lequel partent nos compteurs (Evidence.lua), et les personnages du compte (leurs lignes ne comptent pas comme celles d'un autre joueur) |
 | `tutorialDone` | version du tutoriel déjà vue (0 = jamais) |
@@ -267,8 +267,8 @@ candidats), et émet `TOME_OBTAINED` pour l'addon de dev.
 ### Net.lua / Link.lua / NetApi.lua (réseau entre joueurs)
 - **Partage des rôles** : `Net.lua` tient les **données** (lieux de chaque tome, fusion, textes des
   jeux de données) ; un **transport** les porte entre les joueurs. `Net.Connect()` choisit
-  `ns.Link` (par défaut) ou `ns.NetApi` si la constante `USE_EBONAPI` (en tête de `Net.lua`, `false`)
-  est vraie. Les deux offrent les mêmes fonctions : `Connect`, `Ready`, `Start`, `Stop`,
+  `ns.NetApi` quand le joueur a EbonAPI 3.0 ou plus récent, sinon `ns.Link` (`Net.Via()` dit lequel ;
+  la constante `USE_EBONAPI` en tête de `Net.lua`, mise à `false`, force `ns.Link` pour tous). Les deux offrent les mêmes fonctions : `Connect`, `Ready`, `Start`, `Stop`,
   `Changed(nom)`, `Joined`, `Sync`, `Say(op, corps)`, `Listen(op, fn)`, `Count`, `Newer`
   (+ `PeerCount`, `Stats`, `SeeVersion` pour `Link`). `Net.lua` appelle `Net.Import(nom, texte)` à la
   réception et `transport.Changed(nom)` quand un jeu change (`Publish`, 3 s plus tard, changements
@@ -305,15 +305,18 @@ candidats), et émet `TOME_OBTAINED` pour l'addon de dev.
     notices « joint / quitté » sont masqués de toutes les fenêtres de discussion.
   - **Diagnostic** : `Link.Stats()` (lignes envoyées / reçues) et `Link.PeerCount()` (joueurs
     entendus depuis moins de 30 min) alimentent `/eth net` et l'infobulle du bouton Réseau.
-- **NetApi.lua** (gardé de côté) : l'adaptateur de l'addon EbonAPI (Siphelis), jamais copié ni modifié
+- **NetApi.lua** : l'adaptateur de l'addon EbonAPI (Siphelis), jamais copié ni modifié
   (licence). Chaque jeu de données `Net.lua` est un jeu EbonAPI : `EbonAPI:NewAddon("EbonTomeHunter",
-  1, 0)` sous `pcall` (nil : absent ou trop ancien), `Version`, `ShareRule(Accept)` (seulement nos
+  3, 0)` sous `pcall` (nil : absent ou trop ancien), `Version`, `ShareRule(Accept)` (seulement nos
   noms `T` / `E` + id, état plus grand que le nôtre et pas plus d'un jour dans le futur),
   écouteurs `SHARE_RECEIVED`, `CHANNEL_JOINED`, `CHANNEL_LOST`, `READY` (collant), opérations de
   canal `KQ` / `KA`. **État** d'un jeu = `max(time() × 1000, état gardé + 1)` + somme de contrôle du
   texte (0 à 999) : deux textes différents publiés dans la même seconde n'ont pas le même état.
-  Désactivé depuis 3.4.0 (EbonAPI ne marche plus bien depuis la mise à jour v2 du serveur) ;
-  `USE_EBONAPI = true` y revient, à tester quand il sera corrigé.
+  Mis de côté en 3.4.0 (EbonAPI 2.x ne marchait plus bien depuis la mise à jour v2 du serveur),
+  repris en 3.5.0 avec EbonAPI 3.x. Par EbonAPI, notre canal n'est pas rejoint : `Link.Leave()`
+  quitte celui qu'une session sans EbonAPI avait rejoint (40 s après `LOGIN`). Les deux réseaux ne
+  sont pas reliés : un client à cheval republierait les mêmes lignes que ses voisins (une tempête
+  d'états côté EbonAPI), il faudrait un vrai protocole de pont.
 - **Jeu de données par tome** `T<itemId>` : `lieu;lieu;…` (12 max, `Better` : plus de joueurs, puis
   plus récent, puis texte), lieu = `itemId^mapFile^x^y^npcId^mob^zone^trouvé^trouveur^joueurs^candidats`
   (x, y de 0 à 1000 ; `candidats` = `npcId:Nom,…` seulement sans mob, triés par id puis nom, 200
@@ -342,9 +345,9 @@ candidats), et émet `TOME_OBTAINED` pour l'addon de dev.
 - **Démarrage** (`Start`, quand le transport et le catalogue sont prêts) : `transport.Start()` ;
   `Link` lit nos jeux (6 par tick, sans à-coup à la connexion), rejoint le canal, puis annonce
   15 à 30 s après y être entré. Même chose quand le réseau est rallumé (`SETTINGS_CHANGED`).
-- **Sans transport** (seulement si `USE_EBONAPI` est vrai et EbonAPI absent ou trop ancien) : les
-  lieux restent locaux ; `NetNeedApi` une fois par version, 20 s après `LOGIN` (`DB.apiHint`).
-- **État** (`Net.SyncState()`) : `off`, `noapi` (voir ci-dessus), `joining` (canal pas encore
+- **Sans EbonAPI** (absent, désactivé ou plus ancien que 3.0) : le réseau est le canal de l'addon ;
+  `NetNeedApi` une fois par version, 20 s après `LOGIN` (`DB.apiHint`).
+- **État** (`Net.SyncState()`) : `off`, `noapi` (aucun transport : n'arrive plus), `joining` (canal pas encore
   rejoint), `online` ; `Net.DatasetCount()` = nos tomes sur le réseau. `Net.ForceSync()`
   (`/eth net sync`, bouton) : `transport.Sync()`, 30 s entre deux annonces forcées.
   `Net.NewerVersion()` : la plus récente version entendue (`A` d'un autre joueur). `Net.TrafficText()` :
@@ -436,8 +439,8 @@ dont 157 avec un tome, tous dans `TomeData.lua`).
 - Tout accès à ProjectEbonhold passe par `ns.PE` et reste en lecture seule. L'addon est testé
   **avec et sans** ProjectEbonhold.
 - Les lieux d'EbonholdHub sont lus en jeu, jamais copiés ni modifiés.
-- EbonAPI est gardé de côté (`NetApi.lua`, `USE_EBONAPI = false`) et reste une dépendance facultative
-  installée à part : jamais copiée, jamais modifiée (licence). Le réseau n'en a pas besoin.
+- EbonAPI reste une dépendance facultative installée à part : jamais copiée, jamais modifiée
+  (licence). Le réseau passe par lui quand il est là, par le canal de l'addon sinon.
 - Le réseau prend l'une des 10 places de canaux de discussion du personnage, et n'est rejoint
   qu'une fois les canaux rendus par le client (voir Link.lua ci-dessus).
 - Le réseau et les chuchotements valident tout ce qu'ils reçoivent. Aucune donnée reçue n'est

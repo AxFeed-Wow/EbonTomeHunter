@@ -47,7 +47,9 @@ Every feature in detail (in French): [docs/FEATURES.md](docs/FEATURES.md).
 * The Project Ebonhold client (World of Warcraft 3.3.5a).
 * Recommended: **ProjectEbonhold** (shipped with the client: tomes learned, teleport),
   and **EbonholdHub** (drop places). Without them, the related features simply turn off.
-* EbonAPI is no longer needed: the network has its own channel since 3.4.0.
+* Recommended too: **EbonAPI** 3.0 or newer (by Siphelis, also in Ebonhold Addon Manager). With it,
+  your drop places are shared with every player who has it, even without EbonTomeHunter. Without
+  it, the addon uses a channel of its own, with the players who do not have EbonAPI either.
 
 ### With Ebonhold Addon Manager
 
@@ -94,9 +96,9 @@ Coming from *EbonTomePrices* (the former name): delete its folder, otherwise bot
 * Every user of EbonTomeHunter keeps all the drop places and passes them on: two players never
   online together are up to date as soon as a third one has met both. A find reaches you once you
   meet one of them, which can take a few minutes.
-* The network is not compatible with versions 3.0 to 3.3 (EbonAPI), which stay among themselves
-  until they are updated. EbonAPI is kept aside in the code (`USE_EBONAPI` in `Net.lua`), to go back
-  to it if it works again.
+* Two networks that do not meet: the players who have EbonAPI (3.0 or newer) share through it, the
+  others on the addon's own channel (as does version 3.4.0). Without EbonAPI the addon says so once
+  per version: install it to share with everybody.
 * The drop places received from other players cannot be verified: each one shows who found it and
   how many players confirmed it.
 
@@ -130,8 +132,8 @@ EbonTomeHunter is an independent community addon. It is not affiliated with Proj
 Blizzard Entertainment, or the authors of the addons it reads or uses (ProjectEbonhold,
 EbonholdHub, EbonBuilds, EbonAPI). The drop places shown on the map come from EbonholdHub and
 EbonBuilds, read in game at runtime: they are not included in this repository. EbonAPI, a
-separate addon by Siphelis under its own licence, is no longer used by default; the adapter kept
-aside never includes nor changes it. World of Warcraft is a trademark of Blizzard Entertainment.
+separate addon by Siphelis under its own licence, is used when the player has installed it: it is
+never included in this repository nor changed. World of Warcraft is a trademark of Blizzard Entertainment.
 
 ## License
 
@@ -186,7 +188,10 @@ Le détail exact de chaque fonction : [docs/FEATURES.md](docs/FEATURES.md).
 * Le client Project Ebonhold (World of Warcraft 3.3.5a).
 * Recommandés : **ProjectEbonhold** (livré avec le client : tomes appris, téléportation),
   et **EbonholdHub** (lieux de drop). Sans eux, les fonctions concernées se désactivent simplement.
-* EbonAPI n'est plus nécessaire : le réseau a son propre canal depuis la 3.4.0.
+* Recommandé aussi : **EbonAPI** 3.0 ou plus récent (de Siphelis, aussi dans Ebonhold Addon Manager).
+  Avec lui, tes lieux de drop se partagent avec tous les joueurs qui l'ont, même sans
+  EbonTomeHunter. Sans lui, l'addon passe par un canal à lui, avec les joueurs qui n'ont pas
+  EbonAPI non plus.
 
 ### Avec Ebonhold Addon Manager
 
@@ -234,9 +239,9 @@ Ancienne version (*EbonTomePrices*) : supprimer son dossier, sinon les deux se c
 * Chaque utilisateur d'EbonTomeHunter garde tous les lieux de drop et les transmet : deux joueurs
   jamais connectés ensemble sont à jour dès qu'un troisième les a croisés tous les deux. Une
   trouvaille t'arrive dès que tu croises l'un d'eux, ce qui peut prendre quelques minutes.
-* Le réseau n'est pas compatible avec les versions 3.0 à 3.3 (EbonAPI), qui restent entre elles
-  jusqu'à leur mise à jour. EbonAPI est gardé de côté dans le code (`USE_EBONAPI` dans `Net.lua`),
-  pour y revenir s'il refonctionne.
+* Deux réseaux qui ne se voient pas : les joueurs qui ont EbonAPI (3.0 ou plus récent) partagent par
+  lui, les autres sur le canal propre à l'addon (comme la version 3.4.0). Sans EbonAPI, l'addon le dit
+  une fois par version : l'installer pour partager avec tout le monde.
 * Les lieux de drop reçus des autres joueurs ne sont pas vérifiables : chacun affiche qui l'a trouvé
   et combien de joueurs l'ont confirmé.
 
@@ -270,8 +275,8 @@ EbonTomeHunter est un addon communautaire indépendant. Il n'est affilié ni à 
 Blizzard Entertainment, ni aux auteurs des addons qu'il lit ou utilise (ProjectEbonhold,
 EbonholdHub, EbonBuilds, EbonAPI). Les lieux de drop affichés sur la carte viennent d'EbonholdHub et
 d'EbonBuilds, lus en jeu : ils ne sont pas inclus dans ce dépôt. EbonAPI, addon à part de Siphelis
-sous sa propre licence, n'est plus utilisé par défaut ; l'adaptateur gardé de côté ne l'inclut ni ne
-le modifie. World of
+sous sa propre licence, est utilisé quand le joueur l'a installé : il n'est jamais inclus dans ce
+dépôt ni modifié. World of
 Warcraft est une marque de Blizzard Entertainment.
 
 ## Licence

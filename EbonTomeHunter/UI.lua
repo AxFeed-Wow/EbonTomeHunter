@@ -564,7 +564,7 @@ function UI.Init()
     return frame
 end
 
--- The network button: its label says whether the drop places are shared (EbonAPI), its
+-- The network button: its label says whether the drop places are shared, its
 -- tooltip gives the details (places, datasets, newer version seen on the network).
 local SYNC_LABELS = {
     online = { L.SyncOnline, 0.35, 1, 0.35 }, joining = { L.SyncJoining, 1, 0.82, 0 },
@@ -575,8 +575,11 @@ local SYNC_LABELS = {
 function UI.SyncTip()
     local state = ns.Net.SyncState()
     local lines = { ns.Net.StatusText() }
-    if state == "online" then
+    if state == "online" and ns.Net.Via() == "api" then
+        lines[#lines + 1] = format(L.SyncTipApi, ns.Net.DatasetCount())
+    elseif state == "online" then
         lines[#lines + 1] = format(L.SyncTipDatasets, ns.Net.DatasetCount(), ns.Net.PeerCount() or 0)
+        lines[#lines + 1] = L.SyncTipNoApi
     elseif state == "noapi" then
         lines[#lines + 1] = L.SyncTipNoApi
     end

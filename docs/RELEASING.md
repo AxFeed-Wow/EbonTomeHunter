@@ -71,10 +71,14 @@ Les réseaux ne se voient pas entre eux : 2.x (canal caché, message `I`), 3.0 �
 3.4 (canal `ebontomehunternet`) ; la 3.4.0 est donc à annoncer comme une mise à jour importante
 (Ebonhold Addon Manager la propose, c'est le `## Version` du `.toc` qui change).
 
+Depuis la 3.5.0, un joueur qui a EbonAPI 3.0 ou plus récent partage par EbonAPI (c'est alors lui
+qui annonce les versions, `api:Version`), les autres par le canal de l'addon : deux réseaux qui ne
+se voient pas. La 3.5.0 n'ajoute aucun fichier : un `/reload` suffit.
+
 La 3.4.0 ajoute deux fichiers au `.toc` (`Link.lua`, `NetApi.lua`) : redémarrage complet du jeu
 nécessaire après la mise à jour, un `/reload` ne suffit pas. À dire dans les notes de release.
 
-EbonAPI n'est jamais inclus dans le zip ni dans le dépôt (licence), et n'est plus requis : seul son
+EbonAPI n'est jamais inclus dans le zip ni dans le dépôt (licence), et reste facultatif : seul son
 adaptateur `NetApi.lua` est publié.
 
 ## Intégration continue

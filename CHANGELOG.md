@@ -1,5 +1,32 @@
 # Historique des versions
 
+## 3.5.0 — 2026-11-30
+
+EbonAPI a été mis à jour par son auteur pour la mise à jour v2 du serveur (3.0.0 le 26/11, 3.1.0 le
+29/11) : le réseau repasse par lui chez les joueurs qui l'ont. Aucun fichier ajouté : un `/reload`
+suffit.
+
+- **Réseau par EbonAPI quand il est installé.** Avec EbonAPI 3.0 ou plus récent, les lieux de drop et
+  les sources périmées se partagent par lui, comme de la 3.0 à la 3.3 : tous les joueurs qui ont
+  EbonAPI les gardent et les transmettent, même sans EbonTomeHunter. Les lieux déjà connus de chaque
+  joueur repartent sur ce réseau à la connexion.
+- **Sans EbonAPI, rien ne change** : le réseau reste le canal propre à l'addon (3.4.0). Avec un
+  EbonAPI plus ancien que 3.0 aussi (EbonAPI demande alors lui-même sa mise à jour).
+- **Deux réseaux qui ne se voient pas.** Les joueurs avec EbonAPI d'un côté, ceux sans de l'autre
+  (et la 3.4.0). Sans EbonAPI, l'addon le dit une fois par version et l'infobulle du bouton Réseau
+  le rappelle : installer EbonAPI pour partager avec tout le monde.
+- `/eth net` et l'infobulle du bouton Réseau disent par où passe le réseau (« connecté par EbonAPI »
+  ou « canal propre à l'addon »).
+- Par EbonAPI, le canal de l'addon n'est plus rejoint ; celui qu'une session précédente avait
+  rejoint est quitté (une place de canal rendue au personnage).
+- Outils : `tools/check.py` refait tourner le réseau par EbonAPI quand il le trouve (`EBONAPI_DIR`,
+  `../EbonAPI/EbonAPI` à côté du dépôt, ou le dossier du jeu), en plus des passes sans lui. Le faux
+  client charge un addon dont on dépend comme le jeu le fait (ses évènements inconnus sont
+  acceptés, ses rapports sur son propre environnement deviennent des notes).
+- Vérifié hors jeu contre EbonAPI 3.0.1 et 3.1.0 (échange entre joueurs, relais par un joueur qui
+  n'a qu'EbonAPI, statistiques, version) et contre un 2.2.5 (repli sur le canal de l'addon). Pas
+  encore vérifié entre deux vrais clients.
+
 ## 3.4.0 — 2026-11-22
 
 Le réseau entre joueurs passe par un canal caché propre à l'addon : EbonAPI ne fonctionne plus bien

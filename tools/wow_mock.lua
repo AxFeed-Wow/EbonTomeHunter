@@ -20,6 +20,33 @@ local function addError(msg)
     end
 end
 
+-- Code of a dependency (--with, e.g. EbonAPI: its chunks are named "dep:<addon>/<file>") is not
+-- what is validated: it is written for the real game, which has frames the mock lacks.
+local DEP = "@dep:"
+-- Is the addon code that called the mock (the nearest addon chunk on the stack) a dependency's?
+local function calledByDependency()
+    for level = 3, 12 do
+        local info = realG.debug.getinfo(level, "S")
+        if not info then return false end
+        if info.source:sub(1, 1) == "@" then return info.source:sub(1, #DEP) == DEP end
+    end
+    return false
+end
+-- What the addons report through geterrorhandler(). A dependency telling about its own
+-- surroundings is a note; anything naming a file of the validated addon stays an error (an
+-- error of our callback, caught and reported by the dependency).
+local function reportedError(msg)
+    msg = tostring(msg)
+    if calledByDependency() then
+        local ours = false
+        for file in msg:gmatch("([%w_/\\:%.%-]+%.lua):%d+") do
+            if file:sub(1, #DEP - 1) ~= DEP:sub(2) then ours = true end
+        end
+        if not ours then return note("dependency report: " .. msg) end
+    end
+    addError(msg)
+end
+
 local function traceback(err)
     local tb = realG.debug.traceback(tostring(err), 2) or tostring(err)
     -- keep only addon frames, drop the mock's own lines
@@ -88,7 +115,8 @@ function Widget:RegisterEvent(event)
     if type(event) ~= "string" then error("RegisterEvent: event name must be a string", 2) end
     -- The real client raises on an event name it does not know, which aborts the
     -- rest of the file being loaded. Reproduce that exactly.
-    if next(M.events) and not M.events[event] then
+    -- (the game ignores it: a dependency written for the game may register one)
+    if next(M.events) and not M.events[event] and not calledByDependency() then
         error("Attempt to register unknown event \"" .. event .. "\" (it does not exist on 3.3.5a)", 2)
     end
     self.__events[event] = true
@@ -439,7 +467,7 @@ API.getglobal = function(n) return env[n] end
 API.setglobal = function(n, v) env[n] = v end
 API.debugstack = function() return "" end
 API.debugprofilestop = function() return now * 1000 end
-API.geterrorhandler = function() return addError end
+API.geterrorhandler = function() return reportedError end
 API.seterrorhandler = noop
 API.securecall = function(fn, ...) if type(fn) == "string" then fn = env[fn] end return fn(...) end
 API.issecurevariable = function() return nil end
@@ -513,6 +541,7 @@ API.CreateFrame = function(kind, name, parent, template)
     return w
 end
 API.UIParent = NewWidget("Frame", "UIParent"); API.UIParent.__w, API.UIParent.__h = 1920, 1080
+API.UIErrorsFrame = NewWidget("MessageFrame", "UIErrorsFrame")
 API.WorldFrame = NewWidget("Frame", "WorldFrame")
 API.Minimap = NewWidget("Minimap", "Minimap"); API.Minimap.__w, API.Minimap.__h = 140, 140
 API.GameTooltip = NewWidget("GameTooltip", "GameTooltip")

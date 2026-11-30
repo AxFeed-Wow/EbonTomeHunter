@@ -481,7 +481,7 @@ def saved_names(meta):
     return out
 
 
-def new_client(player, addons, whitelist, with_ebonhold, own, rep, label, restored=None):
+def new_client(player, addons, whitelist, with_ebonhold, own, rep, label, restored=None, main=None):
     """A mocked client with its own Lua state. addons = [(name, dir, meta, files)] in load
     order: the dependencies (--with) first, the addon last. Returns lua, mock."""
     lua = lua51.LuaRuntime(encoding=None, unpack_returned_tuples=True)
@@ -527,7 +527,9 @@ def new_client(player, addons, whitelist, with_ebonhold, own, rep, label, restor
             if not os.path.isfile(path):
                 continue
             raw, _ = read_source(path)
-            err = mock.LoadFile(raw, rel.encode(), name.encode(), ns_holder)
+            # (a dependency's chunks are named apart: wow_mock.lua, calledByDependency)
+            chunk = rel if name == main else f"dep:{name}/{rel}"
+            err = mock.LoadFile(raw, chunk.encode(), name.encode(), ns_holder)
             if err:
                 rep.error(f"{label} {name}/{rel}", "error while loading: " + err.decode("utf-8", "replace"))
         mock.AddonLoaded(name.encode())   # its saved data, then ADDON_LOADED, before the next addon
@@ -596,7 +598,7 @@ class Network:
                 self.saved[player] = (b"local " + ", ".join(names).encode() + b"\n" + fh.read()
                                       + b"\nreturn { " + ", ".join(f"{n} = {n}" for n in names).encode() + b" }")
         lua, mock = new_client(player, addons, self.whitelist, self.with_ebonhold, self.own, self.rep, f"{self.label} player {player}",
-                               self.saved.get(player, b"return {}"))
+                               self.saved.get(player, b"return {}"), main=self.main_addon[0])
         self.add(player, lua, mock)
         mock.Login()
         return True
@@ -634,7 +636,7 @@ def smoke_test(addon_dir, addon_name, meta, files, whitelist, rep, with_ebonhold
     label = "SMOKE+PE" if with_ebonhold else "SMOKE-noPE"
     main = (addon_name, addon_dir, meta, files)
     deps = list(deps)
-    lua, mock = new_client("Tester", deps + [main], whitelist, with_ebonhold, own, rep, label)
+    lua, mock = new_client("Tester", deps + [main], whitelist, with_ebonhold, own, rep, label, main=addon_name)
     # other players can always join the scenario (Peers): the addon's own network needs no --with
     net = Network(rep, label, deps, main, whitelist, own, with_ebonhold)
     net.add("Tester", lua, mock, driver=True)
